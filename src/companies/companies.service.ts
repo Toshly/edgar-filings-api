@@ -10,6 +10,19 @@ export class CompaniesService {
     ),
   );
 
+  private readonly byCik = new Map<string, Company>(
+    COMPANY_REGISTRY.map((company) => [company.cik, company] as const),
+  );
+
+  /** Expects a 10-digit CIK, leading zeros included. */
+  findByCik(cik: string): Company {
+    const company = this.byCik.get(cik);
+    if (!company) {
+      throw new NotFoundException(`No company found for CIK ${cik}`);
+    }
+    return companySchema.parse(company);
+  }
+
   /** Expects a ticker that is already uppercase. */
   findByTicker(ticker: string): Company {
     const company = this.byTicker.get(ticker);
