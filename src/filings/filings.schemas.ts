@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tickerSchema } from '../companies/companies.schemas';
 
 // What we store and later deliver to customers. EDGAR's empty strings become null.
 export const filingSchema = z.strictObject({
@@ -22,3 +23,16 @@ export const companyFilingsSchema = z.strictObject({
 });
 
 export type CompanyFilings = z.infer<typeof companyFilingsSchema>;
+
+// GET /v1/companies/:ticker/filings
+export const companyFilingsResponseSchema = z.strictObject({
+  cik: z.string().regex(/^\d{10}$/),
+  name: z.string().min(1),
+  tickers: z.array(tickerSchema).min(1),
+  fetchedAt: z.iso.datetime(),
+  filings: z.array(filingSchema),
+});
+
+export type CompanyFilingsResponse = z.infer<
+  typeof companyFilingsResponseSchema
+>;
