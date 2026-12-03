@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { tickerSchema } from '../companies/companies.schemas';
+import { cursorSchema } from './filings.cursor';
+
+export const FILINGS_PAGE_SIZE = 100;
 
 // What we store and later deliver to customers. EDGAR's empty strings become null.
 export const filingSchema = z.strictObject({
@@ -60,6 +63,8 @@ export const filingsQuerySchema = z
     // Both inclusive; either, both or neither may be sent.
     fromDate: filingDateFilterSchema.optional(),
     toDate: filingDateFilterSchema.optional(),
+    // nextCursor from the previous page.
+    cursor: cursorSchema.optional(),
   })
   .refine(
     ({ fromDate, toDate }) => !fromDate || !toDate || fromDate <= toDate,
@@ -74,7 +79,9 @@ export const companyFilingsResponseSchema = z.strictObject({
   name: z.string().min(1),
   tickers: z.array(tickerSchema).min(1),
   fetchedAt: z.iso.datetime(),
-  filings: z.array(filingSchema),
+  filings: z.array(filingSchema).max(FILINGS_PAGE_SIZE),
+  // Send as ?cursor= for the next page; null on the last page.
+  nextCursor: z.string().nullable(),
 });
 
 export type CompanyFilingsResponse = z.infer<

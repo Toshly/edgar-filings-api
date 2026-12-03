@@ -1,7 +1,9 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { CompaniesService } from '../companies/companies.service';
+import { encodeCursor, isAfterCursor } from './filings.cursor';
 import {
   companyFilingsResponseSchema,
+  FILINGS_PAGE_SIZE,
   type CompanyFilingsResponse,
   type Filing,
   type FilingsQuery,
@@ -27,12 +29,17 @@ export class FilingsService {
         `Filings for ticker ${ticker} are not available yet`,
       );
     }
+    const matches = filterFilings(stored.filings, query);
+    const page = matches.slice(0, FILINGS_PAGE_SIZE);
+    const last = page.at(-1);
     return companyFilingsResponseSchema.parse({
       cik: company.cik,
       name: company.name,
       tickers: company.tickers,
       fetchedAt: stored.fetchedAt,
-      filings: filterFilings(stored.filings, query),
+      filings: page,
+      nextCursor:
+        last && matches.length > page.length ? encodeCursor(last) : null,
     });
   }
 }
@@ -40,15 +47,17 @@ export class FilingsService {
 // Keeps the stored order (newest first). Every filter that is sent must match.
 // Form types match exactly: 10-K does not include 10-K/A.
 // Dates are inclusive and compared as YYYY-MM-DD strings.
+// The cursor keeps only filings after the previous page's last one, by the sort key.
 function filterFilings(
   filings: Filing[],
-  { form, fromDate, toDate }: FilingsQuery,
+  { form, fromDate, toDate, cursor }: FilingsQuery,
 ): Filing[] {
   const forms = form ? new Set(form) : undefined;
   return filings.filter(
     (filing) =>
       (!forms || forms.has(filing.form)) &&
       (!fromDate || filing.filingDate >= fromDate) &&
-      (!toDate || filing.filingDate <= toDate),
+      (!toDate || filing.filingDate <= toDate) &&
+      (!cursor || isAfterCursor(filing, cursor)),
   );
 }
