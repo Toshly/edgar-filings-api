@@ -9,6 +9,12 @@ export const envSchema = z.object({
       /^\S.*\s\S+@\S+\.\S+$/,
       'must be "<name> <email>", for example "Acme Corp admin@acme.com"',
     ),
+  PORT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535, 'must be a port number from 1 to 65535')
+    .default(3000),
 });
 
 export type Env = z.infer<typeof envSchema>;
