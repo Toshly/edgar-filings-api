@@ -24,6 +24,50 @@ export const companyFilingsSchema = z.strictObject({
 
 export type CompanyFilings = z.infer<typeof companyFilingsSchema>;
 
+// Free text, so form types EDGAR adds later work too (10-K, SC 13G/A, DEF 14A, ...).
+// The limits only keep requests reasonable.
+const MAX_FORM_LENGTH = 30;
+const MAX_FORMS = 20;
+
+// Accepts ?form=8-k&form=10-k and ?form=8-k,10-k. Values are trimmed,
+// uppercased (EDGAR writes forms in capitals) and deduplicated.
+const formListSchema = z
+  .union([z.string(), z.array(z.string())])
+  .transform((value) => [
+    ...new Set(
+      [value]
+        .flat()
+        .flatMap((part) => part.split(','))
+        .map((form) => form.trim().toUpperCase())
+        .filter((form) => form.length > 0),
+    ),
+  ])
+  .pipe(
+    z
+      .array(z.string().max(MAX_FORM_LENGTH))
+      .min(1, 'must name at least one form type')
+      .max(MAX_FORMS, `can name at most ${MAX_FORMS} form types`),
+  );
+
+// Plain calendar dates (YYYY-MM-DD), compared with EDGAR's filingDate as strings:
+// no time of day and no time zones involved.
+const filingDateFilterSchema = z.iso.date('must be a date as YYYY-MM-DD');
+
+// Strict, so a mistyped filter (?forms=) is a 400 rather than silently ignored.
+export const filingsQuerySchema = z
+  .strictObject({
+    form: formListSchema.optional(),
+    // Both inclusive; either, both or neither may be sent.
+    fromDate: filingDateFilterSchema.optional(),
+    toDate: filingDateFilterSchema.optional(),
+  })
+  .refine(
+    ({ fromDate, toDate }) => !fromDate || !toDate || fromDate <= toDate,
+    { message: 'must not be before fromDate', path: ['toDate'] },
+  );
+
+export type FilingsQuery = z.infer<typeof filingsQuerySchema>;
+
 // GET /v1/companies/:ticker/filings
 export const companyFilingsResponseSchema = z.strictObject({
   cik: z.string().regex(/^\d{10}$/),

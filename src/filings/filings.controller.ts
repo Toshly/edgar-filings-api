@@ -1,6 +1,10 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { tickerParamSchema } from '../companies/companies.schemas';
-import type { CompanyFilingsResponse } from './filings.schemas';
+import {
+  filingsQuerySchema,
+  type CompanyFilingsResponse,
+  type FilingsQuery,
+} from './filings.schemas';
 import { FilingsService } from './filings.service';
 
 @Controller({ path: 'companies', version: '1' })
@@ -10,7 +14,8 @@ export class FilingsController {
   @Get(':ticker/filings')
   findByTicker(
     @Param('ticker', { schema: tickerParamSchema }) ticker: string,
+    @Query({ schema: filingsQuerySchema }) query: FilingsQuery,
   ): CompanyFilingsResponse {
-    return this.filings.findByTicker(ticker);
+    return this.filings.findByTicker(ticker, query);
   }
 }
