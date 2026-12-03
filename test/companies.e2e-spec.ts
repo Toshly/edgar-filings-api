@@ -4,14 +4,19 @@ import request from 'supertest';
 import { type App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { EdgarClient } from '../src/filings/edgar.client';
 
 describe('GET /v1/companies/:ticker (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
+    // No calls to the real EDGAR API from these tests.
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(EdgarClient)
+      .useValue({ fetchRecentFilings: () => Promise.resolve([]) })
+      .compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
   });
