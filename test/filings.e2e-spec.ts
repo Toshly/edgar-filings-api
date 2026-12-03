@@ -9,18 +9,11 @@ import type {
   CompanyFilingsResponse,
   Filing,
 } from '../src/filings/filings.schemas';
+import { stubEdgarFetch, type RawFiling } from './edgar-stub';
 
 // ---- Fixture: what EDGAR's submissions endpoint would return ----
 
 const APPLE_CIK = '0000320193';
-
-interface RawFiling {
-  accessionNumber: string;
-  form: string;
-  filingDate: string;
-  reportDate: string;
-  primaryDocument: string;
-}
 
 const FORMS = ['10-K', '10-Q', '8-K', '4', 'SC 13G/A', '10-K/A'];
 const FORMS_WITHOUT_REPORT_DATE = new Set(['8-K', '4']);
@@ -51,22 +44,6 @@ const BASE_FILINGS: RawFiling[] = Array.from(
     return rawFiling(i, daysBefore(Math.floor(i / 2)));
   },
 );
-
-function submissionsJson(cik: string, filings: RawFiling[]) {
-  return {
-    cik: String(Number(cik)),
-    name: 'fixture',
-    filings: {
-      recent: {
-        accessionNumber: filings.map((f) => f.accessionNumber),
-        form: filings.map((f) => f.form),
-        filingDate: filings.map((f) => f.filingDate),
-        reportDate: filings.map((f) => f.reportDate),
-        primaryDocument: filings.map((f) => f.primaryDocument),
-      },
-    },
-  };
-}
 
 // ---- Helpers ----
 
@@ -109,18 +86,7 @@ describe('GET /v1/companies/:ticker/filings (e2e)', () => {
 
   beforeAll(async () => {
     appleFilings = BASE_FILINGS;
-    // Stub EDGAR at the network edge, so the real client maps and sorts the data.
-    jest.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-      const url =
-        typeof input === 'string'
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url;
-      const cik = /CIK(\d{10})\.json$/.exec(url)![1];
-      const filings = cik === APPLE_CIK ? appleFilings : [];
-      return Promise.resolve(Response.json(submissionsJson(cik, filings)));
-    });
+    stubEdgarFetch((cik) => (cik === APPLE_CIK ? appleFilings : []));
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],

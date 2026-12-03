@@ -1,10 +1,16 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { CompaniesService } from '../companies/companies.service';
 import { encodeCursor, isAfterCursor } from './filings.cursor';
 import {
   companyFilingsResponseSchema,
+  filingLookupResponseSchema,
   FILINGS_PAGE_SIZE,
   type CompanyFilingsResponse,
+  type FilingLookupResponse,
   type Filing,
   type FilingsQuery,
 } from './filings.schemas';
@@ -40,6 +46,24 @@ export class FilingsService {
       filings: page,
       nextCursor:
         last && matches.length > page.length ? encodeCursor(last) : null,
+    });
+  }
+
+  /** Expects a validated accession number. 404 if no stored company lists it. */
+  findByAccessionNumber(accessionNumber: string): FilingLookupResponse {
+    const listings = this.store
+      .findByAccessionNumber(accessionNumber)
+      .sort((a, b) => a.cik.localeCompare(b.cik));
+    if (listings.length === 0) {
+      throw new NotFoundException(
+        `No filing found with accession number ${accessionNumber}`,
+      );
+    }
+    return filingLookupResponseSchema.parse({
+      companies: listings.map(({ cik }) => this.companies.findByCik(cik)),
+      // Every listing describes the same filing; SEC serves the document
+      // under any of the companies' CIKs, so the first one's URL works.
+      filing: listings[0].filing,
     });
   }
 }
